@@ -1,53 +1,62 @@
 <template>
-    <div>
-        <div>
-            <p>Chipset: {{chipset}}</p>
-            <p>Build: {{build}}</p>
-        </div>
-        <div>
-            <span v-if="supportsLittleFS">
-                <button :disabled="!otadata" @click="sequence(null, $event)">Start safe OTA (keep LittleFS data)</button>
-                <br/>
-                <button :disabled="!otadata" @click="startota(null, $event)">Start quick OTA (delete all LittleFS data)</button>
-                <br/>
-                <br/>
-                <button @click="backup(null, $event)">Read fsblock</button>
-                <button @click="reboot(null, $event)">Reboot</button>
-                <button @click="restore(null, $event)">Restore fsblock</button>
-                <select v-model="defaultaction">
-                    <option value=''>Do nothing</option>
-                    <option value='ota'>OTA Only</option>
-                    <option value='sequence'>Backup/OTA/Restore</option>
-                </select>
-                <span>Selected: {{ defaultaction }}</span>
-            </span>
-            <span v-else>
-                <button :disabled="!otadata" @click="startota(null, $event)">Start OTA</button>
-                <button @click="reboot(null, $event)">Reboot</button>
-            </span>
-            <br/>
-            <br/>
-            <span>Select remote OTA file to download to PC:</span>
-            <select v-model="selectedfile" @change="remoteotafilechange()">
-                <option v-for="opt in options" v-bind:key="opt.url" v-bind:value="opt.url">{{ opt.name }}</option>
-            </select>
-            <span>Download: </span><a v-bind:href="selectedfile">{{selectedfile}}</a>
-        </div>
-        <br/>
-        <div>
-            <label for="otaFilePicker">Select OTA file from disk:</label><input id="otaFilePicker" type="file" @change="fileSelected($event)" :accept="otaFileExtension">
-            <br/>
-            <p>Or drop it here:</p>
-            <br/>
-            <div class="drop" @drop="dropHandler($event)" @dragover="dragOverHandler($event)">
-                <div class="otatext center" v-html="otatext"></div>
-            </div>
-            <div v-html="status" :class="{invalid: invalidOTASelected}"></div>
-            <div v-if="variantMismatchSelected" class="warning">
-                {{ variantMismatchMessage }}
-            </div>
-        </div>
-    </div>
+	<div class="iot-ota maintenance-workspace">
+		<div class="helpBox toolbarRow">
+			<span><strong>Chipset</strong> {{chipset}}</span>
+			<span><strong>Release</strong> {{build}}</span>
+		</div>
+
+		<section class="iot-ota-section" aria-labelledby="ota-actions-heading">
+			<h3 id="ota-actions-heading">Update actions</h3>
+			<template v-if="supportsLittleFS">
+				<div class="toolbarRow">
+					<button type="button" :disabled="!otadata" @click="sequence(null, $event)">Start safe OTA (keep LittleFS data)</button>
+					<button type="button" class="danger" :disabled="!otadata" @click="startota(null, $event)">Start quick OTA (delete all LittleFS data)</button>
+				</div>
+				<div class="toolbarRow">
+					<button type="button" @click="backup(null, $event)">Read fsblock</button>
+					<button type="button" @click="reboot(null, $event)">Reboot</button>
+					<button type="button" class="danger" @click="restore(null, $event)">Restore fsblock</button>
+					<label for="otaDefaultAction">Default action</label>
+					<select id="otaDefaultAction" v-model="defaultaction">
+						<option value=''>Do nothing</option>
+						<option value='ota'>OTA Only</option>
+						<option value='sequence'>Backup/OTA/Restore</option>
+					</select>
+					<span>Selected: {{defaultaction}}</span>
+				</div>
+			</template>
+			<div v-else class="toolbarRow">
+				<button type="button" :disabled="!otadata" @click="startota(null, $event)">Start OTA</button>
+				<button type="button" @click="reboot(null, $event)">Reboot</button>
+			</div>
+		</section>
+
+		<section class="iot-ota-section" aria-labelledby="ota-download-heading">
+			<h3 id="ota-download-heading">Download firmware</h3>
+			<div class="toolbarRow">
+				<label for="otaRemoteFile">Release file</label>
+				<select id="otaRemoteFile" v-model="selectedfile" @change="remoteotafilechange()">
+					<option v-for="opt in options" v-bind:key="opt.url" v-bind:value="opt.url">{{opt.name}}</option>
+				</select>
+				<a v-if="selectedfile" :href="selectedfile" :title="selectedfile">Download selected file to PC</a>
+			</div>
+		</section>
+
+		<section class="iot-ota-section" aria-labelledby="ota-local-heading">
+			<h3 id="ota-local-heading">OTA file</h3>
+			<div class="toolbarRow">
+				<label for="otaFilePicker">Select OTA file from disk</label>
+				<input id="otaFilePicker" type="file" @change="fileSelected($event)" :accept="otaFileExtension">
+			</div>
+			<div class="drop" @drop="dropHandler($event)" @dragover="dragOverHandler($event)">
+				<div class="otatext center" v-html="otatext"></div>
+			</div>
+			<div class="status-box" :class="{invalid: invalidOTASelected}" role="status" v-html="status"></div>
+			<div v-if="variantMismatchSelected" class="status-box warning" role="status">
+				{{variantMismatchMessage}}
+			</div>
+		</section>
+	</div>
 </template>
 
 <script>
@@ -59,7 +68,7 @@
         backupdata: null,
         otadata:null,
         otatext:'Drop OTA file here',
-        status:'Nothing going on',
+        status:'Ready.',
         defaultaction: '',
         build:'unknown',
         chipset:'unknown',
@@ -680,37 +689,33 @@
 </script>
 
 <style scoped>
-    .drop {
-        border: 5px solid blue;
-        width:  200px;
-        height: 100px;
-        text-align: center;
-        position: relative;
-        vertical-align: center;
-    }
-    .warning{
-    font-weight: bold;
-    color: #b45309;
-    background: #fffbeb;
-    border-left: 4px solid #f59e0b;
-    padding: 6px 10px;
-    margin-top: 6px;
-}    .otatext {
-    }
-    .invalid{
-    font-weight: bold;
-    color: #b91c1c;
-    background: #fef2f2;
-    border-left: 4px solid #ef4444;
-    padding: 6px 10px;
-    margin-top: 6px;
-}
-    .center {
-        margin: 0;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        -ms-transform: translate(-50%, -50%);
-        transform: translate(-50%, -50%);
-    }
+	.iot-ota {
+		display: grid;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.iot-ota .helpBox.toolbarRow {
+		column-gap: 1.25rem;
+	}
+
+	.iot-ota-section {
+		min-width: 0;
+		padding-top: 8px;
+		border-top: 1px solid rgba(0, 0, 0, .12);
+	}
+
+	.iot-ota-section h3 {
+		margin: 0 0 6px;
+		font-size: .95rem;
+	}
+
+	.iot-ota-section .toolbarRow + .toolbarRow,
+	.iot-ota-section .status-box + .status-box {
+		margin-top: 6px;
+	}
+
+	.iot-ota-section label, .iot-ota-section a, .iot-ota-section .status-box {
+		font-size: .85em;
+	}
 </style>

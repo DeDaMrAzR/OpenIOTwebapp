@@ -1,80 +1,87 @@
 <template>
-    <div>
-        <div>
-            <div class="flashIntro">
-            <p>Use this page to read and download flash regions directly from the device, and write RF/CFG partitions. The RF partition contains Beken calibration and network identity data, while the OBK configuration contains OpenBeken settings.</p>
-            <p>If your device has an invalid MAC address ending in <code>00:00:00</code>, use Restore RF configuration (supported on BK7231N/T2/T34, BK7231T, BK7231U, BK7252, BK7231M, BK7258/T5, BK7238/T1, BK7252N/T4, BK7236/T3). This rewrites the RF partition from a built-in template and generates a new MAC address by randomising the last 3 bytes. Reboot the device afterward.</p>
-            <p><b>BK7238/T1 recommendation:</b> If you have a backup of the device's factory RF partition (TLV data), restoring it using <i>Write RF data to device</i> is recommended. The file should be the RF partition only (TLV header; typically <code>0x1000</code> bytes), not a full flash dump. OpenBK7238 stores RF at <code>0x1E0000</code>, while stock Tuya BK7238 firmware typically stores it at <code>0x1E3000</code>. Writing a known-good backup restores the factory MAC address and may also restore RF calibration data.</p>
-            </div>
+	<div class="iot-flash maintenance-workspace">
+		<section class="iot-flash-wide helpBox" aria-labelledby="flash-job-status">
+			<h2 id="flash-job-status">Job status</h2>
+			<div v-if="status" class="status-box iot-flash-job-output" role="status" v-html="status"></div>
+			<p v-else>No flash jobs yet.</p>
+		</section>
 
+		<div class="iot-flash-wide helpBox">
+			<p>Read flash regions from the device or download them as files. RF data contains calibration and network identity. OBK configuration contains OpenBeken settings.</p>
+		</div>
 
-            <table class="my-table">
-            <tr>
-                <th>Read</th>
-                <th>Download</th>
-                <th>Write</th>
-                <th>Extra</th>
-            </tr>
-            <tr>
-                <td> <button @click="rf(null, $event)">Read RF configuration</button></td>
-                <td><a :href="rfurl" download="rfdata">Download RF data</a></td>
-                <td>
-                    <div>
-                        <label for="RFFilePicker">Select a file with binary RF data (TLV header):</label>
-                        <input id="RFFilePicker" type="file" @change="RFFileSelected($event)">
-                        <div v-if="RFcfgStatus" v-html="RFcfgStatus" :class="{invalid: invalidRFCFGSelected}"></div>
-                        <button @click="writeRFCFG(null, $event)">Write RF data to device</button>
-                    </div>
-                </td>
-                <td><button @click="restore_rf(null, $event)" :disabled="!isRestoreRFSupported" :title="restoreRFTitle">{{ restoreRFLabel }}</button></td>
-            </tr>
-            <tr>
-                <td>  <button @click="config(null, $event)">Read OBK configuration</button></td>
-                <td> <a :href="configurl" download="configdata">Download OBK configuration</a></td>
-                <td>
-                <div>
-                    <label for="cfgFilePicker">Select a file with a binary CFG header: </label><input id="cfgFilePicker"
-                    type="file" @change="cfgFileSelected($event)">
-                    <div v-if="cfgStatus" v-html="cfgStatus" :class="{invalid: invalidCFGSelected}"></div>
-                    <button @click="writeCFG(null, $event)">Write CFG to device</button>
-                </div>
-                </td>
-                <td><button @click="downloadFullDump(null, $event)">Download full 2MB flash dump</button></td>
-            </tr>
-            <tr>
-                <td>  <button @click="readTuyaConfig(null, $event)">Read Tuya GPIO configuration</button></td>
-                <td> <button @click="downloadTuyaConfig(null, $event)">Download Tuya GPIO configuration</button></td>
-                <td></td>
-                <td></td>
-            </tr>
-            <tr>
-                <td>  <button @click="readCustom(null, $event)">Read custom region (prompts for offset/length)</button></td>
-                <td> <button @click="downloadCustom(null, $event)">Download custom region (prompts for offset/length)</button></td>
-                <td></td>
-                <td></td>
-            </tr>
-            </table>
-                <div>
-                    <h4>Job Status</h4>
-                    <div v-html="status" :class=""></div>
-                </div>
+		<section aria-labelledby="flash-read-heading">
+			<h2 id="flash-read-heading">Read and back up</h2>
+			<div class="iot-flash-operation">
+				<h3>RF configuration</h3>
+				<div class="toolbarRow">
+					<button type="button" @click="rf(null, $event)">Read RF configuration</button>
+					<a :href="rfurl" download="rfdata">Download RF data</a>
+				</div>
+			</div>
+			<div class="iot-flash-operation">
+				<h3>OBK configuration</h3>
+				<div class="toolbarRow">
+					<button type="button" @click="config(null, $event)">Read OBK configuration</button>
+					<a :href="configurl" download="configdata">Download OBK configuration</a>
+				</div>
+			</div>
+			<div class="iot-flash-operation">
+				<h3>Tuya GPIO configuration</h3>
+				<div class="toolbarRow">
+					<button type="button" @click="readTuyaConfig(null, $event)">Read Tuya GPIO configuration</button>
+					<button type="button" @click="downloadTuyaConfig(null, $event)">Download Tuya GPIO configuration</button>
+				</div>
+			</div>
+			<div class="iot-flash-operation">
+				<h3>Custom flash region</h3>
+				<p>Both actions prompt for the offset and length.</p>
+				<div class="toolbarRow">
+					<button type="button" @click="readCustom(null, $event)">Read custom region</button>
+					<button type="button" @click="downloadCustom(null, $event)">Download custom region</button>
+				</div>
+			</div>
+			<div class="iot-flash-operation">
+				<button type="button" @click="downloadFullDump(null, $event)">Download full 2MB flash dump</button>
+			</div>
+		</section>
 
+		<section aria-labelledby="flash-write-heading">
+			<h2 id="flash-write-heading">Write and restore</h2>
+			<div class="iot-flash-operation">
+				<h3>Write RF data from a backup</h3>
+				<div class="toolbarRow">
+					<label for="RFFilePicker">Binary RF data file with a TLV header</label>
+					<input id="RFFilePicker" type="file" @change="RFFileSelected($event)">
+				</div>
+				<div v-if="RFcfgStatus" class="status-box" :class="{invalid: invalidRFCFGSelected}" v-html="RFcfgStatus"></div>
+				<button type="button" class="danger" @click="writeRFCFG(null, $event)">Write RF data to device</button>
+				<p class="helpBox"><strong>BK7238/T1:</strong> If you have a factory RF backup, use that file here. Supply the RF partition only, with a TLV header, typically <code>0x1000</code> bytes. A full flash dump cannot be used here. OpenBK7238 stores RF at <code>0x1E0000</code>. Stock Tuya BK7238 firmware typically stores it at <code>0x1E3000</code>. A known-good backup restores the factory MAC address and may also restore RF calibration.</p>
+			</div>
+			<div class="iot-flash-operation">
+				<h3>Write OBK configuration</h3>
+				<div class="toolbarRow">
+					<label for="cfgFilePicker">Binary CFG file with a CFG header</label>
+					<input id="cfgFilePicker" type="file" @change="cfgFileSelected($event)">
+				</div>
+				<div v-if="cfgStatus" class="status-box" :class="{invalid: invalidCFGSelected}" v-html="cfgStatus"></div>
+				<button type="button" class="danger" @click="writeCFG(null, $event)">Write CFG to device</button>
+			</div>
+			<div class="iot-flash-operation">
+				<h3>Restore RF from a built-in template</h3>
+				<div class="helpBox">
+					<p>Use this when the device has an invalid MAC address ending in <code>00:00:00</code>. This action rewrites the RF partition from a built-in template and randomizes the last three bytes of the MAC address. Reboot the device afterward.</p>
+					<p>Supported chipsets are BK7231N/T2/T34, BK7231T, BK7231U, BK7252, BK7231M, BK7258/T5, BK7238/T1, BK7252N/T4, and BK7236/T3.</p>
+				</div>
+				<button type="button" class="danger" @click="restore_rf(null, $event)" :disabled="!isRestoreRFSupported" :title="restoreRFTitle">{{restoreRFLabel}}</button>
+			</div>
+		</section>
 
-
-
-
-
-            <br/>
-
-            <br/>
-
-            <br/>
-
-            <br/>
-
-        </div>
-        <div v-html="display" class="display"></div>
-    </div>
+		<section v-if="display" class="iot-flash-wide" aria-labelledby="flash-data-heading">
+			<h2 id="flash-data-heading">Flash data</h2>
+			<div v-html="display" class="iot-flash-dump"></div>
+		</section>
+	</div>
 </template>
 
 <script>
@@ -732,36 +739,74 @@
 </script>
 
 <style scoped>
-.display pre{
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 14px;
-}
-  .container {
-    display: flex;
-    justify-content: center;
-  }
+	.iot-flash {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		gap: 12px 20px;
+	}
 
-  .item {
-    padding: 0 15px;
-  }
-  .pin-index {
-    display: inline-block;
-    width: 20px;
-  }
-  .flashIntro {
-    margin: 0 0 12px 0;
-  }
-  .flashIntro p {
-    margin: 0 0 6px 0;
-  }
+	.iot-flash-wide {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
 
+	.iot-flash h2, .iot-flash h3 {
+		margin: 0;
+	}
 
+	.iot-flash h2 {
+		font-size: 1.05rem;
+	}
 
+	.iot-flash h3 {
+		font-size: .9rem;
+	}
 
-            .my-table,
-            .my-table th,
-            .my-table td {
-                border: 1px solid black;
-                border-collapse: collapse;
-            }
+	.iot-flash-operation {
+		margin-top: 7px;
+		padding-top: 7px;
+		border-top: 1px solid rgba(0, 0, 0, .12);
+	}
+
+	.iot-flash-operation .toolbarRow,
+	.iot-flash-operation .helpBox,
+	.iot-flash-operation p,
+	.iot-flash-operation .status-box {
+		margin: 5px 0 0;
+	}
+
+	.iot-flash-operation a, .iot-flash-operation label, .iot-flash-operation p,
+	.iot-flash-operation .status-box, .iot-flash-job-output {
+		font-size: .85em;
+	}
+
+	.iot-flash .helpBox p {
+		font-size: inherit;
+	}
+
+	.iot-flash-operation > .danger {
+		margin-top: 5px;
+	}
+
+	.iot-flash-job-output, .iot-flash-dump {
+		max-height: 12rem;
+		overflow: auto;
+	}
+
+	.iot-flash-dump {
+		max-height: 28rem;
+	}
+
+	.iot-flash-dump pre {
+		margin: 6px 0 0;
+		font-family: Consolas, 'Courier New', monospace;
+		font-size: .875rem;
+	}
+
+	@media (max-width: 960px) {
+		#app .iot-flash {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 </style>

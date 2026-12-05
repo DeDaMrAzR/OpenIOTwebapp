@@ -1,68 +1,92 @@
 <template>
-  <div class="container">
-    <div class="item">
-      <h4 v-if="peers.length">SSDP Devices</h4>
-      <p v-for="peer in peers" v-bind:key="peer.url"><a target="_blank" v-bind:href="peer.url">{{peer.name}}</a></p>
-    </div>
-    <div class="item">
-      <h4>Current Device</h4>
-      <p>Uptime: {{ formattedUptime }}</p>
-      <p>Release: {{build}}</p>
-      <p>IP address: {{ip}}</p>
-      <p>MAC address: {{mac}}</p>
-      <p>MQTT server: {{mqtthost}}</p>
-      <p>MQTT topic: {{mqtttopic}}</p>
-      <p>Device short name: {{shortName}}</p>
-      <p>Web app URL root: {{webapp}}</p>
-      <p>Chipset: {{chipset}}</p>
-      <p>Flags: {{flags}}</p>
-      <p>Version: {{currentversion}} <span v-html="lateststr"></span></p>
-      <p v-if="error">Error: {{error}}</p>
-      <h4>Export Current Template</h4>
-      <p>Please complete all missing details before submitting a new template to <a href="https://www.elektroda.com/rtvforum/forum390.html" target="_blank" rel="noopener noreferrer">Elektroda</a>.</p>
-	  <textarea id="deviceTemplate"  placeholder="Template will appear here. If this box is empty, template generation may have failed." style="vertical-align: top; width: 300px; height:500px"></textarea>
-    <br>
-          <button @click="getTemplateAsFile">Download template</button>
-          <button @click="getTemplateAsClipboard">Copy to clipboard</button>
+	<div class="iot-config">
+		<section class="iot-config-card iot-config-device" aria-labelledby="device-summary-title">
+			<h2 id="device-summary-title">{{shortName === 'unknown' || !shortName ? 'Current device' : shortName}}</h2>
+			<dl class="iot-config-metrics">
+				<div><dt>Chipset</dt><dd>{{chipset}}</dd></div>
+				<div><dt>IP address</dt><dd>{{ip}}</dd></div>
+				<div><dt>Uptime</dt><dd>{{formattedUptime}}</dd></div>
+				<div><dt>Firmware</dt><dd>{{build}}</dd></div>
+			</dl>
+			<details class="iot-config-detail">
+				<summary>Device details</summary>
+				<dl class="iot-config-metrics">
+					<div><dt>MAC address</dt><dd>{{mac}}</dd></div>
+					<div><dt>MQTT server</dt><dd>{{mqtthost}}</dd></div>
+					<div><dt>MQTT topic</dt><dd>{{mqtttopic}}</dd></div>
+					<div><dt>WebApp URL</dt><dd>{{webapp}}</dd></div>
+					<div><dt>Flags</dt><dd>{{flags}}</dd></div>
+					<div><dt>Version</dt><dd>{{currentversion}} <span v-html="lateststr"></span></dd></div>
+				</dl>
+			</details>
+			<p v-if="error" class="iot-config-error" role="status">{{error}}</p>
+		</section>
 
-    </div>
+		<section class="iot-config-card iot-config-pins" aria-labelledby="pin-settings-title">
+			<div class="iot-config-card-header">
+				<h2 id="pin-settings-title">Pin settings</h2>
+				<button class="iot-config-primary" type="button" @click="savePins">Save pin settings</button>
+			</div>
+			<p>You may need to reboot the device for changes to take effect.</p>
+			<details class="iot-config-detail">
+				<summary>Flags and startup command</summary>
+				<div class="iot-config-fields">
+					<label for="deviceFlag">Flags</label>
+					<input id="deviceFlag" v-model="deviceFlag" />
+					<label for="deviceCommand">Startup command</label>
+					<input id="deviceCommand" v-model="deviceCommand" />
+				</div>
+			</details>
+			<div class="iot-config-pin-grid iot-config-grid-header" aria-hidden="true">
+				<span>Pin</span><span>Role</span><span>Channel</span>
+			</div>
+			<div class="iot-config-pin-grid iot-config-pin-row" v-for="(role, index) in pins.roles" :key="index">
+				<span class="pin-index">{{index}}</span>
+				<select :aria-label="'Pin ' + index + ' role'" v-model="pins.roles[index]">
+					<option v-for="option in sortedPinRoles" :value="option.id" :key="option.id">{{option.name}}</option>
+				</select>
+				<input type="number" min="0" max="32" step="1" :aria-label="'Pin ' + index + ' channel'" v-model="pins.channels[index]">
+			</div>
+			<p class="iot-config-pin-note">Some roles require a second channel, which you can set in the native device UI. LED channel order is R, G, B, C, W.</p>
+		</section>
 
-    <div class="item" style="width: 300px;">
-      <h4>Pin Settings</h4>
-	  <p>Configure your device pins here. Note that some pin roles require a second channel field, which is currently only available in the native UI. LED channel order is R, G, B, C, W (first channel is Red, second is Green, etc.).</p>
-      <div v-for="(role, index) in pins.roles" :key="index">
-        <span class="pin-index">{{index}}</span>
-        <select v-model="pins.roles[index]">
-          <option v-for="(name, index2) in pins.rolenames" :value="index2" :key="index2" :selected="(role == index2)">{{name}}</option>
-        </select>
-        <input type="number" min="0" max="32" step="1" v-model="pins.channels[index]">
-      </div>
-
-      <br/>
-      <label for="deviceFlag" style="width:75px; display: inline-block;">Flags:</label>&nbsp;<input id="deviceFlag" v-model="deviceFlag" /><br/>
-      <label for="deviceCommand" style="width:75px; display: inline-block;">Command:</label>&nbsp;<input id="deviceCommand" v-model="deviceCommand" placeholder="Startup command"/><br/>
-
-      <button @click="savePins">Save pin settings</button>
-      <br/>
-	  You may need to reboot the device for changes to take effect.
-    </div>
-    <div class="item" style="width: 300px;">
-      <h4>Channel Types</h4>
-	  <p>Channel types/roles are primarily used with TuyaMCU devices and are intended for advanced users. They are also useful for creating advanced scriptable devices and for testing.</p>
-	  <p>Setting a type for given channel may cause a special control to appear on the main web UI page. For example, a slider for dimmer channel or a radio selection box for a fan speed channel.</p>
-	  <p>Do not change these settings unless you understand the implications.</p>
-      <div v-for="(role, index) in channelTypes.types" :key="index">
-        <span class="channel-index">{{index}}</span>
-        <select v-model="channelTypes.types[index]">
-          <option v-for="(name, index2) in channelTypes.typenames" :value="index2" :key="index2" :selected="(role == index2)">{{name}}</option>
-        </select>
-      </div>
-
-      <br/>
-      <button @click="saveChannelTypes">Save channel types</button>
-      <br/>
-    </div>
-  </div>
+		<aside class="iot-config-extra">
+			<section class="iot-config-card">
+				<h2>Channels and templates</h2>
+				<details class="iot-config-detail iot-config-channel-debug" @toggle="channelControlsOpen = $event.currentTarget.open">
+					<summary>Channel debug controls</summary>
+					<slot v-if="channelControlsOpen" name="channel-controls"></slot>
+				</details>
+				<details class="iot-config-detail">
+					<summary>Channel types</summary>
+					<p>Channel types are used for TuyaMCU devices and advanced scripting. Changing a type can change the controls on the native device UI.</p>
+					<div class="iot-config-channel-grid iot-config-grid-header" aria-hidden="true">
+						<span>Channel</span><span>Type</span>
+					</div>
+					<div class="iot-config-channel-grid iot-config-channel-row" v-for="(role, index) in channelTypes.types" :key="index">
+						<span class="channel-index">{{index}}</span>
+						<select :aria-label="'Channel ' + index + ' type'" v-model="channelTypes.types[index]">
+							<option v-for="(name, index2) in channelTypes.typenames" :value="index2" :key="index2" :selected="(role == index2)">{{name}}</option>
+						</select>
+					</div>
+					<button class="iot-config-secondary" type="button" @click="saveChannelTypes">Save channel types</button>
+				</details>
+				<details class="iot-config-detail">
+					<summary>Export current template</summary>
+					<p>Complete the missing fields before submitting a new template to <a href="https://www.elektroda.com/rtvforum/forum390.html" target="_blank" rel="noopener noreferrer">Elektroda</a>.</p>
+					<textarea id="deviceTemplate" aria-label="Current device template" spellcheck="false" placeholder="The generated template appears here."></textarea>
+					<div class="iot-config-actions">
+						<button class="iot-config-secondary" type="button" @click="getTemplateAsFile">Download template</button>
+						<button class="iot-config-secondary" type="button" @click="getTemplateAsClipboard">Copy to clipboard</button>
+					</div>
+				</details>
+			</section>
+			<section v-if="peers.length" class="iot-config-card">
+				<h2>SSDP devices</h2>
+				<p v-for="peer in peers" :key="peer.url"><a :href="peer.url" target="_blank" rel="noopener noreferrer">{{peer.name}}</a></p>
+			</section>
+		</aside>
+	</div>
 </template>
 
 <script>
@@ -85,6 +109,7 @@
 
         pins:{ rolenames:[], roles:[], channels:[] },
         channelTypes:{ typenames:[], types:[] },
+		channelControlsOpen: false,
         deviceFlag:"",
         deviceCommand: "",
         deviceTemplate: "",
@@ -103,6 +128,12 @@
       }
     },
     computed:{
+		sortedPinRoles() {
+			const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+			return this.pins.rolenames
+				.map((name, id) => ({ name, id }))
+				.sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
+		},
       formattedUptime(){
         return this.formatUptime(this.uptime_s);
       }
@@ -441,16 +472,231 @@
 </script>
 
 <style scoped>
-  .container {
-    display: flex;
-    justify-content: center;
-  }
+	.iot-config {
+		display: grid;
+		grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+		align-items: start;
+		gap: 1rem;
+		max-width: 68rem;
+		margin: 0 auto;
+	}
 
-  .item {
-    padding: 0 15px;
-  }
-  .pin-index {
-    display: inline-block;
-    width: 20px;
-  }
+	.iot-config-card {
+		min-width: 0;
+		padding: clamp(.85rem, 2vw, 1.35rem);
+		border: 1px solid var(--iot-line);
+		border-radius: .8rem;
+		background: #fff;
+		box-shadow: 0 2px 4px #16304708;
+	}
+
+	.iot-config-card h2 {
+		margin: 0;
+		font-size: 1.14rem;
+		letter-spacing: -.02em;
+		overflow-wrap: anywhere;
+	}
+
+	.iot-config-device {
+		grid-column: 1 / -1;
+	}
+
+	.iot-config-metrics {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: .8rem 1rem;
+		margin: .85rem 0 0;
+	}
+
+	.iot-config-metrics dt {
+		color: var(--iot-muted);
+		font-size: .8rem;
+	}
+
+	.iot-config-metrics dd {
+		margin: .18rem 0 0;
+		font-size: .95rem;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	.iot-config-extra {
+		display: grid;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	.iot-config-card-header, .iot-config-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: .55rem .75rem;
+	}
+
+	.iot-config-card-header {
+		justify-content: space-between;
+	}
+
+	.iot-config-card p {
+		margin: .65rem 0 0;
+		color: var(--iot-muted);
+		font-size: .875rem;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+
+	.iot-config-card a {
+		color: var(--iot-accent);
+	}
+
+	.iot-config-detail {
+		margin-top: .85rem;
+		border-top: 1px solid var(--iot-line);
+	}
+
+	.iot-config-detail summary {
+		padding: .7rem 0 .1rem;
+		color: var(--iot-text);
+		font-size: .9rem;
+		font-weight: 650;
+		cursor: pointer;
+	}
+
+	.iot-config-channel-debug h4 {
+		display: none;
+	}
+
+	.iot-config-channel-debug input[type=range] {
+		min-height: auto;
+		padding: 0;
+	}
+
+	.iot-config-channel-debug .label {
+		width: auto;
+		margin-top: .45rem;
+	}
+
+	.iot-config-channel-debug .radiused {
+		box-sizing: border-box;
+		width: 100%;
+		margin: .2rem 0 .5rem;
+	}
+
+	.iot-config-fields {
+		display: grid;
+		grid-template-columns: fit-content(45%) minmax(0, 1fr);
+		align-items: center;
+		gap: .55rem .65rem;
+		margin-top: .65rem;
+		font-size: .875rem;
+	}
+
+	.iot-config-pin-grid, .iot-config-channel-grid {
+		display: grid;
+		align-items: center;
+		gap: .5rem;
+	}
+
+	.iot-config-pin-grid {
+		grid-template-columns: 2.1rem minmax(0, 1fr) 4.4rem;
+	}
+
+	.iot-config-channel-grid {
+		grid-template-columns: 3.5rem minmax(0, 1fr);
+	}
+
+	.iot-config-grid-header {
+		margin-top: 1rem;
+		padding-bottom: .35rem;
+		color: var(--iot-muted);
+		font-size: .76rem;
+		font-weight: 650;
+	}
+
+	.iot-config-pin-row, .iot-config-channel-row {
+		padding: .25rem 0;
+		border-top: 1px solid #edf1f5;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.iot-config-card input, .iot-config-card select, .iot-config-card textarea {
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		min-height: 2rem;
+		padding: .31rem .45rem;
+		border: 1px solid #c8d5df;
+		border-radius: .38rem;
+		color: var(--iot-text);
+		background: #fff;
+		font: inherit;
+		font-size: .875rem;
+	}
+
+	.iot-config-card textarea {
+		min-height: 11rem;
+		margin: .65rem 0;
+		resize: vertical;
+		font-family: Consolas, monospace;
+	}
+
+	.iot-config-card button {
+		min-height: 2.15rem;
+		padding: .36rem .62rem;
+		border: 1px solid var(--iot-line);
+		border-radius: .4rem;
+		font: inherit;
+		font-size: .875rem;
+		font-weight: 650;
+		cursor: pointer;
+	}
+
+	.iot-config-card .iot-config-primary {
+		border-color: var(--iot-accent);
+		color: #fff;
+		background: var(--iot-accent);
+	}
+
+	.iot-config-card .iot-config-primary:hover {
+		background: #19495f;
+	}
+
+	.iot-config-card .iot-config-secondary {
+		color: var(--iot-accent);
+		background: #f6f9fb;
+	}
+
+	.iot-config-card .iot-config-secondary:hover {
+		background: var(--iot-accent-soft);
+	}
+
+	.iot-config-detail > .iot-config-secondary {
+		margin-top: .6rem;
+	}
+
+	.iot-config-card :focus-visible {
+		outline: 2px solid var(--iot-accent);
+		outline-offset: 2px;
+	}
+
+	.iot-config-card .iot-config-error {
+		color: #9b2b23;
+	}
+
+	@media (max-width: 960px) {
+		#app .iot-config {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 550px) {
+		#app .iot-config-metrics {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		#app .iot-config-card input, #app .iot-config-card select, #app .iot-config-card textarea {
+			min-height: 2.4rem;
+			font-size: 1rem;
+		}
+	}
 </style>
