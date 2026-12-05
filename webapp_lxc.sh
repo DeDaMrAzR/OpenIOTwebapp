@@ -135,6 +135,26 @@ choose_storage() {
         printf 'Invalid choice. Select one of the storage IDs listed above.\n' > /dev/tty
     done
 }
+choose_webapp_ref() {
+	local choice
+	printf '\nWebApp source (Enter keeps %s)\n  1) Main (main)\n  2) Development preview (webapp-dev)\n  3) Custom branch, tag or commit\n' \
+		"$WEBAPP_REF" > /dev/tty
+	while true; do
+		choice=keep
+		ask choice 'Choose a number'
+		case "$choice" in
+			keep) return ;;
+			1) WEBAPP_REF=main ;;
+			2) WEBAPP_REF=webapp-dev ;;
+			3) ask WEBAPP_REF 'WebApp branch, tag or commit' ;;
+			*)
+				printf 'Invalid choice. Enter 1, 2 or 3.\n' > /dev/tty
+				continue
+				;;
+		esac
+		return
+	done
+}
 printf '\nOpenIOT WebApp LXC installer\n'
 if [[ "$INTERACTIVE" == 1 && -r /dev/tty && -w /dev/tty ]]; then
     ask CTID 'Container ID'
@@ -146,7 +166,7 @@ if [[ "$INTERACTIVE" == 1 && -r /dev/tty && -w /dev/tty ]]; then
     ask BRIDGE 'Network bridge'
     ask IP 'IPv4 (dhcp or address/prefix)'
     [[ "$IP" == dhcp ]] || ask GATEWAY 'Gateway'
-    ask WEBAPP_REF 'WebApp branch, tag or commit'
+	[[ -n "$SOURCE_DIR" ]] || choose_webapp_ref
 fi
 
 [[ "$CTID" =~ ^[1-9][0-9]{2,8}$ ]] || die 'CTID must be a numeric Proxmox ID (at least 100).'
