@@ -28,14 +28,14 @@
 
 			<div class="tabcontent" v-if="tab === 'About'">
 				<h1>About</h1>
-				<about-controller :nativeurl="nativeurl"></about-controller>
+				<about-controller></about-controller>
 			</div>
 
 			<div class="tabcontent" v-if="tab === 'Maintenance'">
 				<div class="iot-maintenance">
 					<h1>Maintenance</h1>
 					<nav class="iot-maintenance-nav" aria-label="Maintenance sections">
-						<button v-for="item in maintenanceSections" :key="item.name" type="button"
+						<button v-for="item in maintenanceSections" :key="item.name" class="iot-shell-button" type="button"
 							:aria-current="maintenanceTab === item.name ? 'page' : null"
 							@click="maintenanceTab = item.name">{{item.name}}</button>
 					</nav>
@@ -259,7 +259,7 @@
 		margin-bottom: 1rem;
 	}
 
-	.iot-maintenance-nav button {
+	.iot-shell .iot-shell-button {
 		min-height: 2.15rem;
 		padding: .35rem .65rem;
 		border: 1px solid var(--iot-line);
@@ -278,7 +278,7 @@
 		font-weight: 650;
 	}
 
-	.iot-maintenance-nav button:focus-visible {
+	.iot-shell .iot-shell-button:focus-visible {
 		outline: 2px solid var(--iot-accent);
 		outline-offset: 2px;
 	}
