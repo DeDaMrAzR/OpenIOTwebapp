@@ -66,7 +66,7 @@
 					<div class="iot-config-channel-grid iot-config-channel-row" v-for="(role, index) in channelTypes.types" :key="index">
 						<span class="channel-index">{{index}}</span>
 						<select :aria-label="'Channel ' + index + ' type'" v-model="channelTypes.types[index]">
-							<option v-for="(name, index2) in channelTypes.typenames" :value="index2" :key="index2" :selected="(role == index2)">{{name}}</option>
+							<option v-for="option in sortedChannelTypes" :value="option.id" :key="option.id">{{option.name}}</option>
 						</select>
 					</div>
 					<button class="iot-config-secondary" type="button" @click="saveChannelTypes">Save channel types</button>
@@ -90,6 +90,14 @@
 </template>
 
 <script>
+const optionLabelCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
+function sortOptionsByLabel(names) {
+	return names
+		.map((name, id) => ({ name, id }))
+		.sort((a, b) => optionLabelCollator.compare(a.name, b.name) || a.id - b.id);
+}
+
   module.exports = {
     data: ()=>{
       return {
@@ -129,10 +137,10 @@
     },
     computed:{
 		sortedPinRoles() {
-			const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
-			return this.pins.rolenames
-				.map((name, id) => ({ name, id }))
-				.sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
+			return sortOptionsByLabel(this.pins.rolenames);
+		},
+		sortedChannelTypes() {
+			return sortOptionsByLabel(this.channelTypes.typenames);
 		},
       formattedUptime(){
         return this.formatUptime(this.uptime_s);
